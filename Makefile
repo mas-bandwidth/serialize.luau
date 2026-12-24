@@ -24,10 +24,11 @@ LUAU_ANALYZE ?= $(LUAU_DIST)/luau-analyze
 export LUAU LUAU_ANALYZE
 
 # The corpus pin, once: STANDARD.md, IMPLEMENTING.md, conformance/ and
-# conformance-controls/ are mas-bandwidth/serialize's at this released tag (or
-# full commit sha) (DESIGN.md, "The vendored standard"). ci.yml and
+# conformance-controls/ are mas-bandwidth/serialize's at this full commit sha
+# (or released tag); this one is format 2.1, library release v2.3.0
+# (DESIGN.md, "The vendored standard"). ci.yml and
 # nightly-conformance.yml read it here; make check-ci ties DESIGN.md to it.
-SERIALIZE_REF := v2.1.4
+SERIALIZE_REF := 0ecb1471b012cd55120243ea31bb47b68393d73c
 
 GO ?= go
 LUAURUN := build/luaurun

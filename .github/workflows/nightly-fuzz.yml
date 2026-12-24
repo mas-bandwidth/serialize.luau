@@ -20,8 +20,6 @@ on:
 jobs:
   fuzz:
     name: differential fuzz against serialize.go (extended)
-    # THE FORK GUARD, as in ci.yml (this workflow has no pull_request trigger).
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

@@ -6,14 +6,16 @@ calls this library instead of a private bit reader and writer, and vendors
 these files unchanged. This page fixes every decision; each family card after
 it creates one file and decides nothing. Sections (a) to (i) are the contract.
 
-**Format 2.0.** This library implements format version 2.0 (STANDARD.md,
+**Format 2.1.** This library implements format version 2.1 (STANDARD.md,
 Format version): float and double carry finite values only, every refusal
 names its reason from a closed list, a packet reader calls `serializeEnd`
 after its top-level object, the int_relative absolute tier is canonical, and
 wstring is gone. Format 1.1 was this library's first wire; 2.0 keeps every
-byte of every finite value 1.1 could carry.
+byte of every finite value 1.1 could carry. 2.1 changed int_relative only: its
+bounded tiers hold exactly 4, 16, 256, 4096 and 65536 values, one bit less
+each, so a 2.0 endpoint and a 2.1 endpoint misread each other's int_relative.
 
-**The reference implementation.** mas-bandwidth/serialize (C++) v2.1.4 is the
+**The reference implementation.** mas-bandwidth/serialize (C++) v2.3.0 is the
 reference implementation, matched byte for byte, refusal for
 refusal, reason for reason. serialize.js (`ff765a1a89a89dc3f6e818e553baabf189241b4e`)
 is the closest worked example and supplies the spelling. Both are read, never
@@ -21,11 +23,11 @@ imported.
 
 **The vendored standard.** `STANDARD.md`, `IMPLEMENTING.md`, `conformance/*.txt`
 and `conformance-controls/` are copied
-VERBATIM from mas-bandwidth/serialize at tag v2.1.4
-(format 2.0, standard 2.1 with the 2.1.1 rulings, U3, U6, U9 and U15: the
+VERBATIM from mas-bandwidth/serialize at commit 0ecb1471b012cd55120243ea31bb47b68393d73c
+(format 2.1, library release v2.3.0, with the 2.1.1 rulings, U3, U6, U9 and U15: the
 `rejected` refusal reason and its `reject` vectors) by
-`tools/revendor/revendor.sh v2.1.4`,
-which diffs them against the tag's own copies. The pin lives once, as
+`tools/revendor/revendor.sh <commit>`,
+which diffs them against the commit's own copies. The pin lives once, as
 `SERIALIZE_REF` in the Makefile; CI's corpus job and the nightly diff all
 four against it. None is edited here; a change arrives by
 re-vendoring from a new tag or commit.
@@ -46,7 +48,7 @@ on success. Every serialize method returns a boolean: `true` on success,
 
 | name | serialize.go | family file |
 |---|---|---|
-| `FORMAT_VERSION` | format version 2.0 | entry (`"2.0"`) |
+| `FORMAT_VERSION` | format version 2.1 | entry (`"2.1"`) |
 | `SerializeError` | `Refusal` and its eight `Err*` reasons, plus `rejected` (standard 2.1) | stream |
 | `WriteStream`, `ReadStream`, `MeasureStream` | the three streams | stream |
 | `Continue(stream, holder)`, `Until(stream, holder)` | `Continue`, `Until` | stream |
@@ -417,7 +419,7 @@ a non-finite float, text that is not text and anything after the end (read by
   reason: past the end, a decoded value outside `[min,max]`, an offset outside
   its range, nonzero align padding, an int_relative reconstruction outside
   `[0,2147483647]` or not greater than previous (checked first), an absolute
-  tier carrying a difference of 69914 or less (`NonCanonical`), a float or
+  tier carrying a difference of 69909 or less (`NonCanonical`), a float or
   double that is not finite, a compressed float decode that is not finite, a
   string with a NUL (scanned over the whole payload BEFORE the encoding is
   checked) or malformed UTF-8 (a hand-written check equal to Go's

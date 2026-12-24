@@ -1,6 +1,6 @@
 // Package fuzz holds the differential fuzz test for the Luau serialize port
 // (DESIGN.md; this card). TestDifferentialAgainstSerializeGo generates random
-// programs from a fixed seed, writes them with serialize.go v2.1.1 and with the
+// programs from a fixed seed, writes them with serialize.go v2.2.0 and with the
 // Luau port via fuzz/driver.luau, and compares bytes, read-back traces and
 // mutated-read decisions. Every read ends with SerializeEnd (STANDARD.md end),
 // and a refusal is traced with its reason (STANDARD.md, Refusal reasons), so
@@ -340,6 +340,18 @@ func genProgram(r *rand.Rand) program {
 		case "ir":
 			prev := int32(r.Uint32() & 0x7ffffffe)
 			cur := prev + int32(1+r.Uint64()%uint64(0x7fffffff-int32(prev)))
+			if r.IntN(3) != 0 {
+				// every bounded tier of format 2.1, its edges included, and
+				// one past the last: a uniform current almost never lands there
+				tiers := [][2]int32{{1, 1}, {2, 5}, {6, 21}, {22, 277}, {278, 4373}, {4374, 69909}, {69910, 69910}}
+				tier := tiers[r.IntN(len(tiers))]
+				difference := tier[0] + r.Int32N(tier[1]-tier[0]+1)
+				if r.IntN(3) == 0 {
+					difference = tier[r.IntN(2)]
+				}
+				prev = r.Int32N(math.MaxInt32 - difference + 1)
+				cur = prev + difference
+			}
 			st.words = []uint32{uint32(prev), uint32(cur)}
 		case "f":
 			// finite only (STANDARD.md, "Finite values only"): a writer is never

@@ -8,7 +8,8 @@
 #
 # Carried: all 19 controls the reference names (v2.1.0). object-latch-rejected puts back the 2.0 latch ("object" for a callback that fails with no value); reject-reason makes reject latch value_out_of_range. The ranged rules are kept in three places here
 # (serialize_int, int_relative's bounded tiers and the string length), where C++ reads all three
-# through serialize_int, so ranged-range and ranged-reconstruction patch each place.
+# through serialize_int, so ranged-reconstruction patches each place that adds a minimum and ranged-range each place
+# that refuses an offset past the span (int_relative's tiers have none since format 2.1).
 # object-terminal deletes serializeObject's latch both on entry and on exit (the reference's one
 # rule, 3f40cb5f): with either left in, an empty nested object after a refusal still refuses.
 unknown-operation	-		
@@ -26,7 +27,6 @@ string-utf8-surrogate	serialize_bytes.luau	 or (rune >= 0xD800 and rune <= 0xDFF
 wrong-reason	serialize_bytes.luau	return EmbeddedNul	return InvalidUtf8
 int64-through-double	serialize_int.luau	holder.value = integer.add(offset, min)	holder.value = (function(d: number): integer return if d >= 9223372036854775807 then integer.sub(integer.lshift(1i, 63i), 1i) else integer.create(d) end)(integer.tonumber(integer.add(offset, min)))
 ranged-range	serialize_int.luau	if offset > max - min then	if offset > max - min and offset < 0 then
-ranged-range	serialize_int_relative.luau	if offset > bucket.max - bucket.min then	if offset > bucket.max - bucket.min and offset < 0 then
 ranged-range	serialize_bytes.luau	if offset > maxLength then	if offset > maxLength and offset < 0 then
 ranged-reconstruction	serialize_int.luau	holder.value = offset + min	holder.value = offset
 ranged-reconstruction	serialize_int_relative.luau	previous + bucket.min + offset	previous + offset
