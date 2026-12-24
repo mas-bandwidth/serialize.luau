@@ -275,15 +275,15 @@ local function canonical()
 		buffer.writebits(b, 6, 32, current)
 		return readCurrent(previous, b)
 	end
-	for _, difference in { 1, 2, 6, 7, 280, 4377, 69913, 69914 } do
+	for _, difference in { 1, 2, 5, 6, 21, 22, 277, 278, 4373, 4374, 69908, 69909 } do
 		local ok, holder, reader = absolute(100, 100 + difference)
 		check(not ok, "absolute difference " .. difference .. " is refused")
 		check(reader:error() == serialize.SerializeError.NonCanonical, "absolute difference " .. difference .. " refused for " .. tostring(reader:error()))
 		check(holder.value == -1, "absolute difference " .. difference .. " leaves the destination unwritten")
 	end
-	local ok, holder = absolute(100, 100 + 69915)
-	check(ok and holder.value == 100 + 69915, "absolute difference 69915 is accepted")
-	local okTop, holderTop = absolute(INT_RELATIVE_MAX - 69915, INT_RELATIVE_MAX)
+	local ok, holder = absolute(100, 100 + 69910)
+	check(ok and holder.value == 100 + 69910, "absolute difference 69910 is accepted")
+	local okTop, holderTop = absolute(INT_RELATIVE_MAX - 69910, INT_RELATIVE_MAX)
 	check(okTop and holderTop.value == INT_RELATIVE_MAX, "the domain maximum from the last tier boundary is accepted")
 	for _, current in { INT_RELATIVE_MAX + 1, INT_RELATIVE_MAX + 10, 0xFFFFFFFF } do
 		local okPast, holderPast, reader = absolute(INT_RELATIVE_MAX - 5, current)
@@ -299,6 +299,46 @@ function T.TestSerializeIntRelative()
 	runRecords()
 	validation()
 	canonical()
+end
+
+-- STANDARD.md int_relative: each bounded tier holds exactly a power of two
+-- values, so its payload wastes no bit. Every difference up to the first
+-- absolute one costs exactly its tier's width, on the write and on the
+-- measure, and round trips. One value too many in a tier costs that tier a bit
+-- (format 2.0 did, in all five) and one too few moves its neighbour: either is
+-- red here.
+function T.TestIntRelativeTiers()
+	local tiers = {
+		{ last = 1, bits = 1 },
+		{ last = 5, bits = 4 },
+		{ last = 21, bits = 7 },
+		{ last = 277, bits = 12 },
+		{ last = 4373, bits = 17 },
+		{ last = 69909, bits = 22 },
+		{ last = 69910, bits = 38 },
+	}
+	local previous = 1000
+	local tier = 1
+	for difference = 1, 69910 do
+		if difference > tiers[tier].last then
+			tier += 1
+		end
+		local bits = tiers[tier].bits
+		local current = previous + difference
+		local written, w = writeCurrent(previous, current)
+		if w:bitsProcessed() ~= bits then
+			check(false, "difference " .. difference .. " wrote " .. w:bitsProcessed() .. " bits, want " .. bits)
+		end
+		local m = serialize.MeasureStream.new()
+		if not m:serializeIntRelative(previous, { value = current }) or m:bitsProcessed() ~= bits then
+			check(false, "difference " .. difference .. " measured " .. m:bitsProcessed() .. " bits, want " .. bits)
+		end
+		local ok, holder, r = readCurrent(previous, written)
+		if not ok or holder.value ~= current or r:bitsProcessed() ~= bits or not r:serializeEnd() then
+			check(false, "difference " .. difference .. " does not round trip: " .. tostring(r:error()))
+		end
+	end
+	check(tier == #tiers, "the walk ended in tier " .. tier)
 end
 
 return T

@@ -5,9 +5,9 @@
 # Reads .github/workflows/ci.yml, the Makefile and DESIGN.md only; no network.
 # It fails, naming the line, when ci.yml spells an interpreter URL or sha256 or
 # a corpus pin (both pins live once, in the Makefile), when the workflow does
-# not run `make dist-luau`, `make test` and `make controls`, when a job lacks
-# the fork guard, or when the Makefile's corpus pin differs from DESIGN.md's. Its controls are scratch copies of ci.yml, one
-# with a pasted sha256 and one without the fork guard: each must fail its scan,
+# not run `make dist-luau`, `make test` and `make controls`, when a job
+# runs on anything but the pinned GitHub image, or when the Makefile's corpus pin differs from DESIGN.md's. Its controls are scratch copies of ci.yml, one
+# with a pasted sha256 and one on a self-hosted runner: each must fail its scan,
 # or this test fails.
 set -u
 
@@ -38,15 +38,14 @@ runs_make() {
 		grep -vE '^[0-9]+:[[:space:]]*#' >/dev/null
 }
 
-# guard_gap FILE prints a line when FILE's jobs and fork guards differ in
-# count. The repository is PUBLIC and its runners are the fleet's, so every job
-# carries the same-repository `if:` and a fork's pull request never reaches them.
-guard_gap() {
-	jobs=$(grep -cE '^[[:space:]]*runs-on:' "$1" || true)
-	guards=$(grep -cE "^[[:space:]]*if:[[:space:]]*github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.head\.repo\.full_name == github\.repository[[:space:]]*$" "$1" || true)
-	if [ "$jobs" -ne "$guards" ]; then
-		printf '%s:1: %s job(s) but %s fork guard(s); every job needs the same-repository if:\n' "$1" "$jobs" "$guards"
-	fi
+# runner_gap FILE prints a line for every job of FILE that does not run on
+# ubuntu-24.04. The repository is public, and self-hosted runners take no job
+# from a public repository: a job that names one waits until GitHub cancels it.
+runner_gap() {
+	grep -qE '^[[:space:]]*runs-on:' "$1" || printf '%s:1: no job declares runs-on\n' "$1"
+	grep -nE '^[[:space:]]*runs-on:' "$1" |
+		grep -vE '^[0-9]+:[[:space:]]*runs-on:[[:space:]]*ubuntu-24\.04[[:space:]]*$' |
+		sed "s|^|$1:|; s|\$| (every job runs on ubuntu-24.04)|"
 }
 
 # a_ref LINE extracts the corpus pin from a FILE:LINE record: the first vX.Y.Z
@@ -66,8 +65,10 @@ else
 $(scan_pin "$ci")
 EOF
 
-	gap=$(guard_gap "$ci")
-	[ -n "$gap" ] && fail "$gap"
+	for wf in "$root"/.github/workflows/*.yml; do
+		gap=$(runner_gap "$wf")
+		[ -n "$gap" ] && fail "$gap"
+	done
 
 	for target in dist-luau test controls; do
 		runs_make "$target" || fail "$ci: ci.yml does not run 'make $target'"
@@ -100,12 +101,12 @@ EOF
 		else
 			fail "control: a scratch ci.yml with a pasted sha256 passed the pin scan; it must fail"
 		fi
-		grep -v 'head.repo.full_name == github.repository' "$ci" >"$ctl/ci-fork.yml"
-		fork_out=$(guard_gap "$ctl/ci-fork.yml")
-		if [ -n "$fork_out" ]; then
-			printf 'control: the scratch ci.yml without the fork guard fails as required:\n%s\n' "$fork_out"
+		sed 's|runs-on: ubuntu-24\.04|runs-on: [self-hosted, Linux, X64]|' "$ci" >"$ctl/ci-self-hosted.yml"
+		runner_out=$(runner_gap "$ctl/ci-self-hosted.yml")
+		if [ -n "$runner_out" ]; then
+			printf 'control: the scratch ci.yml on a self-hosted runner fails as required:\n%s\n' "$runner_out"
 		else
-			fail "control: a scratch ci.yml without the fork guard passed the guard scan; it must fail"
+			fail "control: a scratch ci.yml on a self-hosted runner passed the runner scan; it must fail"
 		fi
 		rm -r "$ctl"
 	fi

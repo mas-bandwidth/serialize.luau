@@ -61,7 +61,7 @@ function T.TestSmoke()
 	for _, name in ENTRY do
 		check((serialize :: any)[name] ~= nil,"entry name " .. name .. " exists")
 	end
-	check(serialize.FORMAT_VERSION == "2.0", "format version 2.0")
+	check(serialize.FORMAT_VERSION == "2.1", "format version 2.1")
 	-- The closed list of refusal reasons, spelled exactly as STANDARD.md,
 	-- Refusal reasons spells them, and nothing else.
 	local REASONS = {
